@@ -1,6 +1,6 @@
 # ParFlow
 
-[![Build Status](https://travis-ci.org/parflow/parflow.svg?branch=master)](https://travis-ci.org/parflow/parflow)
+![ParFlow CI Test](https://github.com/parflow/parflow/workflows/ParFlow%20CI%20Test/badge.svg)
 
 ParFlow is an open-source, modular, parallel watershed flow model. It
 includes fully-integrated overland flow, the ability to simulate
@@ -44,9 +44,10 @@ two additional papers that describe the coupled model physics:
 The ParFlow website has additional information on the project:
 - [Parflow Web Site](https://parflow.org/)
 
-You can join the Parflow mailing list to communicate with the Parflow
-developers and users.  Join our mailing list over via:
-- [Parflow-Users](https://mailman.mines.edu/mailman/listinfo/parflow-users)
+You can join the Parflow Google Group/mailing list to communicate with
+the Parflow developers and users.  In order to post you will have to
+join the group, old posts are visible without joining:
+- [Parflow-Users](https://groups.google.com/g/parflow)
 
 A Parflow blog is available with notes from users on how to compile and use Parflow:
 - [Parflow Blog](http://parflow.blogspot.com/)
