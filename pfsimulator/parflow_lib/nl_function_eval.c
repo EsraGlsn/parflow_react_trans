@@ -193,10 +193,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
   Subvector   *f_sub, *rp_sub, *permx_sub, *permy_sub, *permz_sub;
 
   // Velocity data jjb
-  Vector      *vel_vec[3];
-  Subvector   *vx_sub, *vy_sub, *vz_sub;  
-  double      *vx, *vy, *vz;  
-  double      vel_h[3];
+  Subvector   *vx_sub, *vy_sub, *vz_sub;
+  double      *vx, *vy, *vz, *vel_vec=NULL;
   
   Grid        *grid = VectorGrid(pressure);
   Grid        *grid2d = VectorGrid(x_sl);
@@ -779,11 +777,6 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
   }
 
   /*  Calculate correction for boundary conditions */
-
-  vel_vec[0] = x_velocity;
-  vel_vec[1] = y_velocity;
-  vel_vec[2] = z_velocity;      
-
   ForSubgridI(is, GridSubgrids(grid))
   {
     subgrid = GridSubgrid(grid, is);
@@ -794,6 +787,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
     permx_sub = VectorSubvector(permeability_x, is);
     permy_sub = VectorSubvector(permeability_y, is);
     permz_sub = VectorSubvector(permeability_z, is);
+
+    /* velocity vectors jjb */
+    vx_sub = VectorSubvector(x_velocity, is);
+    vy_sub = VectorSubvector(y_velocity, is);
+    vz_sub = VectorSubvector(z_velocity, is);
 
     p_sub = VectorSubvector(pressure, is);
     op_sub = VectorSubvector(old_pressure, is);
@@ -824,10 +822,6 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
     ix = SubgridIX(subgrid);
     iy = SubgridIY(subgrid);
 
-    vel_h[0] = ffx = dy * dz;
-    vel_h[1] = ffy = dx * dz;
-    vel_h[2] = ffz = dx * dy;
-
     vol = dx * dy * dz;
 
     nx_p = SubvectorNX(p_sub);
@@ -842,6 +836,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
     permxp = SubvectorData(permx_sub);
     permyp = SubvectorData(permy_sub);
     permzp = SubvectorData(permz_sub);
+
+    /* velocity accessors jjb */
+    vx = SubvectorData(vx_sub);
+    vy = SubvectorData(vy_sub);
+    vz = SubvectorData(vz_sub);
 
     kw_ = SubvectorData(kw_sub);
     ke_ = SubvectorData(ke_sub);
@@ -872,14 +871,25 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
       ForPatchCellsPerFace(DirichletBC,
                            BeforeAllCells(DoNothing),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int dir, vel_dir[2], ip;
-                                  double diff, u_new, u_old, value;
+                           Locals(int dir, ip;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double diff, u_new, u_old, value, vel_h;
                                   double x_dir_g, y_dir_g, z_dir_g;
                                   double sep, lower_cond, upper_cond;
                                   double del_x_slope, del_y_slope;),
                            CellSetup(
                            {
                              dir = 0;
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+
                              ip = SubvectorEltIndex(p_sub, i, j, k);
 
                              diff = 0.0e0;
@@ -902,8 +912,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(LeftFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_l;
+
+                             dir = -1;
                              diff = pp[ip - 1] - pp[ip];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip - 1], pp[ip], permxp[ip - 1], permxp[ip])
@@ -929,8 +942,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(RightFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + 1];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip], pp[ip + 1], permxp[ip], permxp[ip + 1])
@@ -956,8 +972,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(DownFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_l;
+
+                             dir = -1;
                              diff = pp[ip - sy_p] - pp[ip];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip - sy_p], pp[ip],
@@ -984,8 +1003,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(UpFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + sy_p];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip], pp[ip + sy_p],
@@ -1012,8 +1034,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(BackFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_l;
+
+                             dir = -1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip - sz_p]); //RMM
 
                              lower_cond = pp[ip - sz_p] / sep
@@ -1046,8 +1071,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(FrontFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_u;
+
+                             dir = 1;
 
                              /* Calculate upper face velocity.
                               * @RMM added cos to g term to test terrain-following grid
@@ -1093,7 +1121,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              /* Add the correct boundary term */
                              fp[ip] += dt * dir * u_new;
 
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         ); /* End DirichletBC */
@@ -1101,8 +1130,9 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
       ForPatchCellsPerFace(FluxBC,
                            BeforeAllCells(DoNothing),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int dir, vel_dir[2], ip;
-                                  double diff, u_new, u_old;
+                           Locals(int dir, ip;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double diff, u_new, u_old, vel_h;
                                   double x_dir_g, y_dir_g, z_dir_g;
                                   double sep, lower_cond, upper_cond;
                                   double del_x_slope, del_y_slope;),
@@ -1111,6 +1141,16 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              ip = SubvectorEltIndex(p_sub, i, j, k);
 
                              dir = 0;
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+
                              diff = 0.0e0;
                              u_new = 0.0e0;
                              u_old = 0.0e0;
@@ -1128,8 +1168,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(LeftFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_l;
+
+                             dir = -1;
                              diff = pp[ip - 1] - pp[ip];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip - 1], pp[ip],
@@ -1150,8 +1193,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(RightFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + 1];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip], pp[ip + 1],
@@ -1172,8 +1218,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(DownFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_l;
+
+                             dir = -1;
                              diff = pp[ip - sy_p] - pp[ip];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip - sy_p], pp[ip],
@@ -1194,8 +1243,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(UpFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + sy_p];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip], pp[ip + sy_p],
@@ -1216,8 +1268,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(BackFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_l;
+
+                             dir = -1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip - sz_p]); //RMM
 
                              lower_cond = (pp[ip - sz_p] / sep)
@@ -1239,8 +1294,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(FrontFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_u;
+
+                             dir = 1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip + sz_p]); //RMM
 
                              lower_cond = (pp[ip] / sep) - (z_mult_dat[ip] / (z_mult_dat[ip] + z_mult_dat[ip + sz_p])) * dp[ip] * gravity *
@@ -1268,7 +1326,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              u_new = u_new * bc_patch_values[ival];
                              fp[ip] += dt * dir * u_new;
                              
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         ); /* End FluxBC */
@@ -1301,8 +1360,9 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              }
                            }),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int ip, io, dir, vel_dir[2];
-                                  double q_overlnd, u_old, u_new, diff;
+                           Locals(int ip, io, dir;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double q_overlnd, u_old, u_new, diff, vel_h;
                                   double x_dir_g, y_dir_g, z_dir_g;
                                   double sep, lower_cond, upper_cond;
                                   double del_x_slope, del_y_slope;),
@@ -1312,6 +1372,16 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              io = SubvectorEltIndex(x_sl_sub, i, j, 0);
 
                              dir = 0;
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+
                              diff = 0.0e0;
                              u_new = 0.0e0;
                              u_old = 0.0e0;
@@ -1331,8 +1401,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(LeftFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_l;
+
+                             dir = -1;
                              diff = pp[ip - 1] - pp[ip];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip - 1], pp[ip],
@@ -1353,8 +1426,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(RightFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + 1];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip], pp[ip + 1],
@@ -1375,8 +1451,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(DownFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_l;
+
+                             dir = -1;
                              diff = pp[ip - sy_p] - pp[ip];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip - sy_p], pp[ip],
@@ -1397,8 +1476,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(UpFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + sy_p];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip], pp[ip + sy_p],
@@ -1419,8 +1501,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(BackFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_l;
+
+                             dir = -1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip - sz_p]); //RMM
                              //  sep = dz*z_mult_dat[ip];  //RMM
 
@@ -1442,8 +1527,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(FrontFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_u;
+
+                             dir = 1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip + sz_p]); //RMM
 
                              lower_cond = (pp[ip] / sep) - (z_mult_dat[ip] / (z_mult_dat[ip] + z_mult_dat[ip + sz_p])) * dp[ip] * gravity *
@@ -1489,7 +1577,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
                            }),
                            AfterAllCells(DoNothing)
         ); /* End OverlandBC case */
@@ -1497,12 +1586,22 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
       ForPatchCellsPerFace(SeepageFaceBC,
                            BeforeAllCells(DoNothing),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int dir, vel_dir[2], ip;
-                                  double u_new, u_old, q_overlnd;
+                           Locals(int dir, ip;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double u_new, u_old, q_overlnd, vel_h;
                                   double del_x_slope, del_y_slope;),
                            CellSetup(
                            {
                              ip = SubvectorEltIndex(p_sub, i, j, k);
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
 
                              dir = 0;
                              u_new = 0.0e0;
@@ -1513,33 +1612,50 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              del_y_slope = 1.0;
                            }),
                            FACE(LeftFace, {
-                               vel_dir[0] = 0;
-                               vel_dir[1] = dir = -1;
+                               vel_h = ffx * z_mult_dat[ip];
+                               vel_vec = vx;
+                               vel_idx = vx_l;
+
+                               dir = -1;
                                u_new = z_mult_dat[ip] * ffx * del_y_slope;
                              }),
                            FACE(RightFace, {
-                               vel_dir[0] = 0;
-                               vel_dir[1] = dir = 1;
+                               vel_h = ffx * z_mult_dat[ip];
+                               vel_vec = vx;
+                               vel_idx = vx_u;
+
+                               dir = 1;
                                u_new = z_mult_dat[ip] * ffx * del_y_slope;
                              }),
                            FACE(DownFace, {
-                               vel_dir[0] = 1;
-                               vel_dir[1] = dir = -1;
+                               vel_h = ffy * z_mult_dat[ip];
+                               vel_vec = vy;
+                               vel_idx = vy_l;
+
+                               dir = -1;
                                u_new = z_mult_dat[ip] * ffy * del_x_slope;
                              }),
                            FACE(UpFace, {
-                               vel_dir[0] = 1;
-                               vel_dir[1] = dir = 1;
+                               vel_h = ffy * z_mult_dat[ip];
+                               vel_vec = vy;
+                               vel_idx = vy_u;
+
+                               dir = 1;
                                u_new = z_mult_dat[ip] * ffy * del_x_slope;
                              }),
                            FACE(BackFace, {
-                               vel_dir[0] = 2;
-                               vel_dir[1] = dir = -1;
+                               vel_h = ffz;
+                               vel_vec = vz;
+                               vel_idx = vz_l;
+
+                               dir = -1;
                                u_new = ffz * del_x_slope * del_y_slope;
                              }),
                            FACE(FrontFace, {
-                               vel_dir[0] = 2;
-                               vel_dir[1] = dir = 1;
+                               vel_h = ffz;
+                               vel_vec = vz;
+                               vel_idx = vz_u;
+                               dir = 1;
                                u_new = ffz * del_x_slope * del_y_slope;
 
 /* add flux loss equal to excess head that overwrites the prior overland flux */
@@ -1556,7 +1672,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
                            }),
                            AfterAllCells(DoNothing)
         ); /* End SeepageFaceBC case */
@@ -1577,8 +1694,9 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                                                  qx_, qy_, CALCFCN));
                            }),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int ip, io, dir, vel_dir[2];
-                                  double q_overlnd, u_old, u_new, diff;
+                           Locals(int ip, io, dir;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double q_overlnd, u_old, u_new, diff, vel_h;
                                   double x_dir_g, y_dir_g, z_dir_g;
                                   double sep, lower_cond, upper_cond;
                                   double del_x_slope, del_y_slope;),
@@ -1586,6 +1704,15 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            {
                              ip = SubvectorEltIndex(p_sub, i, j, k);
                              io = SubvectorEltIndex(x_sl_sub, i, j, 0);
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
 
                              dir = 0;
                              diff = 0.0e0;
@@ -1607,8 +1734,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(LeftFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_l;
+
+                             dir = -1;
                              diff = pp[ip - 1] - pp[ip];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip - 1], pp[ip],
@@ -1629,8 +1759,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(RightFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + 1];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip], pp[ip + 1],
@@ -1651,8 +1784,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(DownFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_l;
+
+                             dir = -1;
                              diff = pp[ip - sy_p] - pp[ip];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip - sy_p], pp[ip],
@@ -1673,8 +1809,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(UpFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + sy_p];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip], pp[ip + sy_p],
@@ -1695,8 +1834,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(BackFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_l;
+
+                             dir = -1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip - sz_p]); //RMM
                              //  sep = dz*z_mult_dat[ip];  //RMM
 
@@ -1718,8 +1860,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(FrontFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_u;
+
+                             dir = 1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip + sz_p]); //RMM
 
                              lower_cond = (pp[ip] / sep) - (z_mult_dat[ip] / (z_mult_dat[ip] + z_mult_dat[ip + sz_p])) * dp[ip] * gravity *
@@ -1754,7 +1899,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
                            }),
                            AfterAllCells(DoNothing)
         );
@@ -1776,8 +1922,9 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                                                  qx_, qy_, CALCFCN));
                            }),
                            LoopVars(i, j, k, ival, bc_struct, ipatch, is),
-                           Locals(int ip, io, dir, vel_dir[2];
-                                  double q_overlnd, u_old, u_new, diff;
+                           Locals(int ip, io, dir;
+                                  int vel_idx, vx_l, vx_u, vy_l, vy_u, vz_l, vz_u;
+                                  double q_overlnd, u_old, u_new, diff, vel_h;
                                   double x_dir_g, y_dir_g, z_dir_g;
                                   double sep, lower_cond, upper_cond;
                                   double del_x_slope, del_y_slope;),
@@ -1785,6 +1932,15 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            {
                              ip = SubvectorEltIndex(p_sub, i, j, k);
                              io = SubvectorEltIndex(x_sl_sub, i, j, 0);
+
+                             vel_h = 0.0;
+                             vel_idx = 0;
+                             vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
+                             vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                             vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
+                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
 
                              dir = 0;
                              diff = 0.0e0;
@@ -1806,8 +1962,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(LeftFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_l;
+
+                             dir = -1;
                              diff = pp[ip - 1] - pp[ip];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip - 1], pp[ip],
@@ -1828,8 +1987,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(RightFace,
                            {
-                             vel_dir[0] = 0;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffx * z_mult_dat[ip];
+                             vel_vec = vx;
+                             vel_idx = vx_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + 1];
                              u_old = z_mult_dat[ip] * ffx * del_y_slope
                                      * PMean(pp[ip], pp[ip + 1],
@@ -1850,8 +2012,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(DownFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_l;
+
+                             dir = -1;
                              diff = pp[ip - sy_p] - pp[ip];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip - sy_p], pp[ip],
@@ -1872,8 +2037,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(UpFace,
                            {
-                             vel_dir[0] = 1;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffy * z_mult_dat[ip];
+                             vel_vec = vy;
+                             vel_idx = vy_u;
+
+                             dir = 1;
                              diff = pp[ip] - pp[ip + sy_p];
                              u_old = z_mult_dat[ip] * ffy * del_x_slope
                                      * PMean(pp[ip], pp[ip + sy_p],
@@ -1894,8 +2062,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(BackFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = -1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_l;
+
+                             dir = -1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip - sz_p]); //RMM
                              //  sep = dz*z_mult_dat[ip];  //RMM
 
@@ -1917,8 +2088,11 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                            }),
                            FACE(FrontFace,
                            {
-                             vel_dir[0] = 2;
-                             vel_dir[1] = dir = 1;
+                             vel_h = ffz;
+                             vel_vec = vz;
+                             vel_idx = vz_u;
+
+                             dir = 1;
                              sep = dz * Mean(z_mult_dat[ip], z_mult_dat[ip + sz_p]); //RMM
 
                              lower_cond = (pp[ip] / sep) - (z_mult_dat[ip] / (z_mult_dat[ip] + z_mult_dat[ip + sz_p])) * dp[ip] * gravity *
@@ -1954,7 +2128,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
+                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
                            }),
                            AfterAllCells(DoNothing)
         ); /* End OverlandDiffusiveBC case */
