@@ -822,6 +822,10 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
     ix = SubgridIX(subgrid);
     iy = SubgridIY(subgrid);
 
+    ffx = dy * dz;
+    ffy = dx * dz;
+    ffz = dx * dy;
+
     vol = dx * dy * dz;
 
     nx_p = SubvectorNX(p_sub);
@@ -887,8 +891,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              ip = SubvectorEltIndex(p_sub, i, j, k);
 
@@ -1148,8 +1152,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              diff = 0.0e0;
                              u_new = 0.0e0;
@@ -1379,8 +1383,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              diff = 0.0e0;
                              u_new = 0.0e0;
@@ -1600,8 +1604,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              dir = 0;
                              u_new = 0.0e0;
@@ -1711,8 +1715,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              dir = 0;
                              diff = 0.0e0;
@@ -1939,8 +1943,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              vx_u = SubvectorEltIndex(vx_sub, i+1, j, k);
                              vy_l = SubvectorEltIndex(vy_sub, i, j, k);
                              vy_u = SubvectorEltIndex(vy_sub, i, j+1, k);
-                             vz_l = SubvectorEltIndex(vx_sub, i, j, k);
-                             vz_u = SubvectorEltIndex(vx_sub, i, j, k+1);
+                             vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                             vz_u = SubvectorEltIndex(vz_sub, i, j, k+1);
 
                              dir = 0;
                              diff = 0.0e0;
