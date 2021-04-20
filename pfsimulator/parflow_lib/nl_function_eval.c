@@ -1125,7 +1125,6 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              /* Add the correct boundary term */
                              fp[ip] += dt * dir * u_new;
 
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
                              vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
@@ -1330,7 +1329,6 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              u_new = u_new * bc_patch_values[ival];
                              fp[ip] += dt * dir * u_new;
                              
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
                              vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
@@ -1581,8 +1579,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
-                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
+
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         ); /* End OverlandBC case */
@@ -1676,8 +1674,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
-                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
+
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         ); /* End SeepageFaceBC case */
@@ -1903,8 +1901,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
-                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
+
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         );
@@ -2132,8 +2130,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
                              fp[ip] += dt * dir * u_new;
 
                              u_new += q_overlnd/dt;
-                             //GetBoundaryVelocities(vel_vec, vel_h, u_new, vel_dir, is, i, j, k);
-                             vel_vec[vel_idx] = u_new / vel_h; // should this go before u_new is modified by q_overlnd?????
+
+                             vel_vec[vel_idx] = u_new / vel_h;
                            }),
                            AfterAllCells(DoNothing)
         ); /* End OverlandDiffusiveBC case */
