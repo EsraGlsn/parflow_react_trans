@@ -201,14 +201,17 @@ void AdvanceChemistry(ProblemData *problem_data, AlquimiaDataPF *alquimia_data, 
   	ChemDataToPFVectors(alquimia_data,grid,problem_data);
 
   	// print the concen volume
+    Vector* porsat_inv = NewVectorType(grid, 1, 1, vector_cell_centered);
+    PFVInvProd(saturation, ProblemDataPorosity(problem_data), porsat_inv);
   	for (int concen = 0; concen < alquimia_data->chem_sizes.num_primary; concen++)
   	{
-  	  field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data), grid, concentrations[concen]);
+      field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data), grid, concentrations[concen], porsat_inv);
   	  if (!amps_Rank(amps_CommWorld))
   	  {
   	  	amps_Printf("Concentration volume for component %s at time %f = %f\n", alquimia_data->chem_metadata.primary_names.data[concen], t, field_sum);
   	  }
   	}
+    FreeVector(porsat_inv);
 
   	// print any silo or pfb files if user requested
     PrintChemistryData(alquimia_data->print_flags, &alquimia_data->chem_sizes, 

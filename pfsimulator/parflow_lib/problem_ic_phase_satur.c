@@ -147,13 +147,13 @@ void         ICPhaseSatur(
     *             Informational computation and printing.                   *
     *************************************************************************/
 
-    field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
-                                   grid, ic_phase_satur);
+   field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
+                                  grid, ic_phase_satur, NULL);
 
-    if (!amps_Rank(amps_CommWorld))
-    {
-      amps_Printf("Initial saturation volume for phase %2d = %f\n", phase, field_sum);
-    }
+   if (!amps_Rank(amps_CommWorld))
+   {
+     amps_Printf("Initial saturation volume for phase %2d = %f\n", phase, field_sum);
+   }
   }
 #endif
 }

@@ -42,50 +42,88 @@
 double       ComputeTotalConcen(
                                 GrGeomSolid *gr_domain,
                                 Grid *       grid,
-                                Vector *     substance)
+                                Vector *     substance,
+                                Vector *     porsat_inv)
 {
   Subgrid        *subgrid;
   double cell_volume, field_sum;
   double dx, dy, dz;
 
-  Subvector      *s_sub;
+  Subvector      *s_sub, *ps_sub;
 
-  int i, j, k, r, ix, iy, iz, nx, ny, nz, is, ips;
+  int i, j, k, r, ix, iy, iz, nx, ny, nz, is, i_sub, i_ps;
   int            *fdir;
-  double         *data;
+  double         *data, *porsat_data;
   amps_Invoice result_invoice;
 
   field_sum = 0.0;
-  ForSubgridI(is, GridSubgrids(grid))
-  {
-    subgrid = GridSubgrid(grid, is);
+  if (porsat_inv == NULL) {
 
-    s_sub = VectorSubvector(substance, is);
-
-    ix = SubgridIX(subgrid);
-    iy = SubgridIY(subgrid);
-    iz = SubgridIZ(subgrid);
-
-    nx = SubgridNX(subgrid);
-    ny = SubgridNY(subgrid);
-    nz = SubgridNZ(subgrid);
-
-    dx = SubgridDX(subgrid);
-    dy = SubgridDY(subgrid);
-    dz = SubgridDZ(subgrid);
-
-    /* RDF: assume resolution is the same in all 3 directions */
-    r = SubgridRX(subgrid);
-
-    data = SubvectorData(s_sub);
-
-    cell_volume = dx * dy * dz;
-
-    GrGeomInLoop(i, j, k, gr_domain, r, ix, iy, iz, nx, ny, nz,
+    ForSubgridI(is, GridSubgrids(grid))
     {
-      ips = SubvectorEltIndex(s_sub, i, j, k);
-      field_sum += data[ips] * cell_volume;
-    });
+      subgrid = GridSubgrid(grid, is);
+
+      s_sub = VectorSubvector(substance, is);
+
+      ix = SubgridIX(subgrid);
+      iy = SubgridIY(subgrid);
+      iz = SubgridIZ(subgrid);
+
+      nx = SubgridNX(subgrid);
+      ny = SubgridNY(subgrid);
+      nz = SubgridNZ(subgrid);
+
+      dx = SubgridDX(subgrid);
+      dy = SubgridDY(subgrid);
+      dz = SubgridDZ(subgrid);
+
+      /* RDF: assume resolution is the same in all 3 directions */
+      r = SubgridRX(subgrid);
+      data = SubvectorData(s_sub);
+      cell_volume = dx * dy * dz;
+
+      GrGeomInLoop(i, j, k, gr_domain, r, ix, iy, iz, nx, ny, nz,
+      {
+        i_sub = SubvectorEltIndex(s_sub, i, j, k);
+        field_sum += data[i_sub] * cell_volume;
+      });
+    }
+  } else {
+
+    ForSubgridI(is, GridSubgrids(grid))
+    {
+      subgrid = GridSubgrid(grid, is);
+
+      s_sub = VectorSubvector(substance, is);
+      ps_sub = VectorSubvector(porsat_inv, is);
+
+      ix = SubgridIX(subgrid);
+      iy = SubgridIY(subgrid);
+      iz = SubgridIZ(subgrid);
+
+      nx = SubgridNX(subgrid);
+      ny = SubgridNY(subgrid);
+      nz = SubgridNZ(subgrid);
+
+      dx = SubgridDX(subgrid);
+      dy = SubgridDY(subgrid);
+      dz = SubgridDZ(subgrid);
+
+      /* RDF: assume resolution is the same in all 3 directions */
+      r = SubgridRX(subgrid);
+
+      data = SubvectorData(s_sub);
+      porsat_data = SubvectorData(ps_sub);
+
+      cell_volume = dx * dy * dz;
+
+      GrGeomInLoop(i, j, k, gr_domain, r, ix, iy, iz, nx, ny, nz,
+      {
+        i_sub = SubvectorEltIndex(s_sub, i, j, k);
+        i_ps = SubvectorEltIndex(ps_sub, i, j, k);
+        field_sum += data[i_sub] * cell_volume / porsat_data[i_ps];
+      });
+    }
   }
 
   result_invoice = amps_NewInvoice("%d", &field_sum);

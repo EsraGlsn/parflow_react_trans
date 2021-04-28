@@ -705,13 +705,13 @@ void     SatGodunov(
    * Informational computation and printing.
    *-----------------------------------------------------------------------*/
 
-  field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
-                                 grid, new_saturation);
+ field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
+                                grid, new_saturation, NULL);
 
-  if (!amps_Rank(amps_CommWorld))
-  {
-    amps_Printf("Saturation volume for phase %1d at time %f = %f\n", phase, time, field_sum);
-  }
+ if (!amps_Rank(amps_CommWorld))
+ {
+   amps_Printf("Saturation volume for phase %1d at time %f = %f\n", phase, time, field_sum);
+ }
 
   IncFLOPCount(VectorSize(new_saturation));
 #endif

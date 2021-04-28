@@ -284,15 +284,18 @@ void InitializeChemistry(ProblemData *problem_data, AlquimiaDataPF *alquimia_dat
   PFModuleInvokeType(BCConcentrationInvoke, bc_concentration, (problem, grid, concentrations, alquimia_data->chem_bc_state));
   
 
-  // print initial concen volume 
+  // print initial concen volume
+  Vector* porsat_inv = NewVectorType(grid, 1, 1, vector_cell_centered);
+  PFVInvProd(saturation, ProblemDataPorosity(problem_data), porsat_inv);
   for (int concen = 0; concen < alquimia_data->chem_sizes.num_primary; concen++)
   {
-    field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data), grid, concentrations[concen]);
+    field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data), grid, concentrations[concen], porsat_inv);
     if (!amps_Rank(amps_CommWorld))
     {
       amps_Printf("Initial concentration volume for component %s = %f\n", alquimia_data->chem_metadata.primary_names.data[concen], field_sum);
     }
   }
+  FreeVector(porsat_inv);
 
   if (dump_files && !(public_xtra->chem_restart))
   {

@@ -134,7 +134,6 @@ void     Godunov(
     *subvector_xvel,
     *subvector_yvel,
     *subvector_zvel,
-    *subvector_ops,
     *subvector_npsi,
     *concen_sub,
     *min_sub,
@@ -170,7 +169,7 @@ void     Godunov(
   int cycle_number, interval_number;
   int dlo[3], dhi[3];
   double hx[3];
-  double dt, t;
+  double dt;
   double cell_volume, field_sum, total_volume, cell_change,
     well_stat, contaminant_stat;
   double well_value, input_c, volume, flux, scaled_flux, weight = 0;
@@ -205,7 +204,6 @@ void     Godunov(
    * Initialize some data
    *-----------------------------------------------------------------------*/
   dt = deltat;
-  t = time;
 
   subgrids = GridSubgrids(grid);
 
@@ -493,7 +491,6 @@ void     Godunov(
 
                 scaled_flux = flux * npsi[wi];
 
-                scal[wi] = dt * scaled_flux;
                 rhs[wi] = -dt * scaled_flux * input_c;
 
                 total_volume += dt * flux * cell_volume;
@@ -687,7 +684,7 @@ void     Godunov(
                   weight = 0.0;
                 }
 
-                scal[wi] += dt * weight * scaled_flux;
+                scal[wi] += dt * weight * scaled_flux; // should this be assigned? scal != 0.0 leads to incorrect well node concen in injection wells 
                 rhs[wi] -= dt * weight * scaled_flux * input_c;
 
                 total_volume += dt * weight * flux * cell_volume;
@@ -748,8 +745,11 @@ void     Godunov(
    * Compute contributions due to well terms.
    *-----------------------------------------------------------------------*/
 if (WellDataNumWells(well_data) > 0)
+{
+  for (well = 0; well < WellDataNumPressWells(well_data); well++)
   {
     flopest = 5 * nx_cells * ny_cells * nz_cells;
+    well_subgrid = WellDataPhysicalSubgrid(well_data_physical);
 
     ForSubgridI(sg, subgrids)
     {
@@ -758,51 +758,47 @@ if (WellDataNumWells(well_data) > 0)
       subvector = VectorSubvector(new_concentration, sg);
       subvector_scal = VectorSubvector(scale, sg);
       subvector_rhs = VectorSubvector(right_hand_side, sg);
-      subvector_ops = VectorSubvector(old_porsat, sg);
-      subvector_npsi = VectorSubvector(new_porsat_inv, sg);
 
-      ix = SubgridIX(subgrid);
-      iy = SubgridIY(subgrid);
-      iz = SubgridIZ(subgrid);
-
-      nx = SubgridNX(subgrid);
-      ny = SubgridNY(subgrid);
-      nz = SubgridNZ(subgrid);
-
-      dx = SubgridDX(subgrid);
-      dy = SubgridDY(subgrid);
-      dz = SubgridDZ(subgrid);
-
-      nx_c = SubvectorNX(subvector);
-      ny_c = SubvectorNY(subvector);
-      nz_c = SubvectorNZ(subvector);
-
-      nx_w = SubvectorNX(subvector_scal);     /*scal, rhs & npsi share nx_w */
-      ny_w = SubvectorNY(subvector_scal);     /*scal, rhs & npsi share ny_w */
-      nz_w = SubvectorNZ(subvector_scal);     /*scal, rhs & npsi share nz_w */
-
-      nx_m = SubvectorNX(subvector_ops);
-      ny_m = SubvectorNY(subvector_ops);
-      nz_m = SubvectorNZ(subvector_ops);
-
-      cn = SubvectorElt(subvector, ix, iy, iz);
-      rhs = SubvectorElt(subvector_rhs, ix, iy, iz);
-      scal = SubvectorElt(subvector_scal, ix, iy, iz);
-      ops = SubvectorElt(subvector_ops, ix, iy, iz);
-      npsi = SubvectorElt(subvector_npsi, ix, iy, iz);
-
-      ci = 0; wi = 0; mi = 0;
-      BoxLoopI3(i, j, k, ix, iy, iz, nx, ny, nz,
-                wi, nx_w, ny_w, nz_w, 1, 1, 1,
-                ci, nx_c, ny_c, nz_c, 1, 1, 1,
-                mi, nx_m, ny_m, nz_m, 1, 1, 1,
+      /*  Get the intersection of the well with the subgrid  */
+      if ((tmp_subgrid = IntersectSubgrids(subgrid, well_subgrid)))
       {
-        cn[ci] = (cn[ci] * ops[mi] * npsi[wi] - rhs[wi]) / (1.0 + scal[wi]);
-      });
-    }
+        ix = SubgridIX(tmp_subgrid);
+        iy = SubgridIY(tmp_subgrid);
+        iz = SubgridIZ(tmp_subgrid);
 
+        nx = SubgridNX(tmp_subgrid);
+        ny = SubgridNY(tmp_subgrid);
+        nz = SubgridNZ(tmp_subgrid);
+
+        dx = SubgridDX(tmp_subgrid);
+        dy = SubgridDY(tmp_subgrid);
+        dz = SubgridDZ(tmp_subgrid);
+
+        nx_c = SubvectorNX(subvector);
+        ny_c = SubvectorNY(subvector);
+        nz_c = SubvectorNZ(subvector);
+
+        nx_w = SubvectorNX(subvector_scal);     /*scal & rhs share nx_w */
+        ny_w = SubvectorNY(subvector_scal);     /*scal & rhs share ny_w */
+        nz_w = SubvectorNZ(subvector_scal);     /*scal & rhs share nz_w */
+
+        cn = SubvectorElt(subvector, ix, iy, iz);
+        rhs = SubvectorElt(subvector_rhs, ix, iy, iz);
+        scal = SubvectorElt(subvector_scal, ix, iy, iz);
+
+        ci = 0; wi = 0;
+        BoxLoopI2(i, j, k, ix, iy, iz, nx, ny, nz,
+                  wi, nx_w, ny_w, nz_w, 1, 1, 1,
+                  ci, nx_c, ny_c, nz_c, 1, 1, 1,
+        {
+          cn[ci] = (cn[ci] - rhs[wi]) / (1.0 + scal[wi]);
+        });
+      }
+      FreeSubgrid(tmp_subgrid);        /* done with temporary subgrid */
+    }
     IncFLOPCount(flopest);
   }
+}
 
 
   /*-----------------------------------------------------------------------
@@ -1085,7 +1081,7 @@ if (WellDataNumWells(well_data) > 0)
 if (!(GlobalsChemistryFlag))
 {
   field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
-                                 grid, new_concentration);
+                                 grid, new_concentration, new_porsat_inv);
 
 
   if (!amps_Rank(amps_CommWorld))

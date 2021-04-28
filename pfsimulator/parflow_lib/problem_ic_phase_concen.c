@@ -175,13 +175,13 @@ if (public_xtra->type[index] < 2)
     *             Informational computation and printing.                   *
     *************************************************************************/
 
-    field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
-                                   grid, ic_phase_concen);
+   field_sum = ComputeTotalConcen(ProblemDataGrDomain(problem_data),
+                                  grid, ic_phase_concen, NULL);
 
-    if (!amps_Rank(amps_CommWorld))
-    {
-      amps_Printf("Initial concentration volume for phase %2d, contaminant %3d = %f\n", phase, contaminant, field_sum);
-    }
+   if (!amps_Rank(amps_CommWorld))
+   {
+     amps_Printf("Initial concentration volume for phase %2d, contaminant %3d = %f\n", phase, contaminant, field_sum);
+   }
   }
 }
 
