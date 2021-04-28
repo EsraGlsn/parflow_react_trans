@@ -749,6 +749,7 @@ if (WellDataNumWells(well_data) > 0)
   for (well = 0; well < WellDataNumPressWells(well_data); well++)
   {
     flopest = 5 * nx_cells * ny_cells * nz_cells;
+    well_data_physical = WellDataFluxWellPhysical(well_data, well);
     well_subgrid = WellDataPhysicalSubgrid(well_data_physical);
 
     ForSubgridI(sg, subgrids)
