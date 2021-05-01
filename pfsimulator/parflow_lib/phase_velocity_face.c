@@ -97,9 +97,6 @@ void          PhaseVelocityFace(
   SubgridArray   *subgrids;
   Subgrid        *subgrid;
 
-  Subvector      *subvector_p, *subvector_m, *subvector_v, *subvector_d;
-
-  int r;
   int ix, iy, iz;
   int nx, ny, nz;
   double dx, dy, dz;
@@ -111,23 +108,24 @@ void          PhaseVelocityFace(
 
   int pi, mi, vi, di;
 
-  int            *fdir;
-
-  int ipatch, sg, i, j, k;
+  int ipatch, ival, is, i, j, k;
   int flopest;
 
   double         *pl, *pu, *ml, *mu, *vel, *dl, *du;
 
   VectorUpdateCommHandle     *handle;
 
-  Vector         *pressure_vector, *vel_vec[3], *mobility_vec[3];
-  Subvector      *subvector_v0, *subvector_mob;
-  double         *vel_l, *vel_r, *mob, *vel_tmp;
-  double         *den, *pres;
-  double ds[3];
-  double h0, dummy_density;
-  int dir0 = 0, alpha;
-  int dir[3][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+  Vector         *pressure_vector;
+  double dummy_density;
+  BCStruct *bc_struct;
+  Subvector *p_sub, *subvector_m, *subvector_v, *d_sub;
+  Subvector *vx_sub, *vy_sub, *vz_sub, *mx_sub, *my_sub, *mz_sub;
+  double *vx, *vy, *vz, *vel_vec=NULL;
+  double *mx, *my, *mz, *mob_vec=NULL;
+  double *den, *pres, *bc_patch_values;
+
+  int nx_vy, sy_v;
+  int nx_vz, ny_vz, sz_v;
 
 
   /*----------------------------------------------------------------------
@@ -216,13 +214,13 @@ void          PhaseVelocityFace(
    *-----------------------------------------------------------------------*/
 
   subgrids = GridSubgrids(x_grid);
-  ForSubgridI(sg, subgrids)
+  ForSubgridI(is, subgrids)
   {
-    subgrid = SubgridArraySubgrid(subgrids, sg);
+    subgrid = SubgridArraySubgrid(subgrids, is);
 
-    subvector_p = VectorSubvector(pressure_vector, sg);
-    subvector_m = VectorSubvector(temp_mobility_x, sg);
-    subvector_v = VectorSubvector(xvel, sg);
+    p_sub = VectorSubvector(pressure_vector, is);
+    subvector_m = VectorSubvector(temp_mobility_x, is);
+    subvector_v = VectorSubvector(xvel, is);
 
     ix = SubgridIX(subgrid);
     iy = SubgridIY(subgrid) - 1;
@@ -236,9 +234,9 @@ void          PhaseVelocityFace(
     dy = SubgridDY(subgrid);
     dz = SubgridDZ(subgrid);
 
-    nx_p = SubvectorNX(subvector_p);
-    ny_p = SubvectorNY(subvector_p);
-    nz_p = SubvectorNZ(subvector_p);
+    nx_p = SubvectorNX(p_sub);
+    ny_p = SubvectorNY(p_sub);
+    nz_p = SubvectorNZ(p_sub);
 
     nx_m = SubvectorNX(subvector_m);
     ny_m = SubvectorNY(subvector_m);
@@ -250,8 +248,8 @@ void          PhaseVelocityFace(
 
     flopest = (FuncOps + 4) * nx_v * ny_v * nz_v;
 
-    pl = SubvectorElt(subvector_p, ix - 1, iy, iz);
-    pu = SubvectorElt(subvector_p, ix, iy, iz);
+    pl = SubvectorElt(p_sub, ix - 1, iy, iz);
+    pu = SubvectorElt(p_sub, ix, iy, iz);
 
     ml = SubvectorElt(subvector_m, ix - 1, iy, iz);
     mu = SubvectorElt(subvector_m, ix, iy, iz);
@@ -277,13 +275,13 @@ void          PhaseVelocityFace(
    *----------------------------------------------------------------------*/
 
   subgrids = GridSubgrids(y_grid);
-  ForSubgridI(sg, subgrids)
+  ForSubgridI(is, subgrids)
   {
-    subgrid = SubgridArraySubgrid(subgrids, sg);
+    subgrid = SubgridArraySubgrid(subgrids, is);
 
-    subvector_p = VectorSubvector(pressure_vector, sg);
-    subvector_m = VectorSubvector(temp_mobility_y, sg);
-    subvector_v = VectorSubvector(yvel, sg);
+    p_sub = VectorSubvector(pressure_vector, is);
+    subvector_m = VectorSubvector(temp_mobility_y, is);
+    subvector_v = VectorSubvector(yvel, is);
 
     ix = SubgridIX(subgrid) - 1;
     iy = SubgridIY(subgrid);
@@ -297,9 +295,9 @@ void          PhaseVelocityFace(
     dy = SubgridDY(subgrid);
     dz = SubgridDZ(subgrid);
 
-    nx_p = SubvectorNX(subvector_p);
-    ny_p = SubvectorNY(subvector_p);
-    nz_p = SubvectorNZ(subvector_p);
+    nx_p = SubvectorNX(p_sub);
+    ny_p = SubvectorNY(p_sub);
+    nz_p = SubvectorNZ(p_sub);
 
     nx_m = SubvectorNX(subvector_m);
     ny_m = SubvectorNY(subvector_m);
@@ -311,8 +309,8 @@ void          PhaseVelocityFace(
 
     flopest = (FuncOps + 4) * nx_v * ny_v * nz_v;
 
-    pl = SubvectorElt(subvector_p, ix, iy - 1, iz);
-    pu = SubvectorElt(subvector_p, ix, iy, iz);
+    pl = SubvectorElt(p_sub, ix, iy - 1, iz);
+    pu = SubvectorElt(p_sub, ix, iy, iz);
 
     ml = SubvectorElt(subvector_m, ix, iy - 1, iz);
     mu = SubvectorElt(subvector_m, ix, iy, iz);
@@ -338,14 +336,14 @@ void          PhaseVelocityFace(
    *----------------------------------------------------------------------*/
 
   subgrids = GridSubgrids(z_grid);
-  ForSubgridI(sg, subgrids)
+  ForSubgridI(is, subgrids)
   {
-    subgrid = SubgridArraySubgrid(subgrids, sg);
+    subgrid = SubgridArraySubgrid(subgrids, is);
 
-    subvector_p = VectorSubvector(pressure_vector, sg);
-    subvector_m = VectorSubvector(temp_mobility_z, sg);
-    subvector_d = VectorSubvector(temp_density, sg);
-    subvector_v = VectorSubvector(zvel, sg);
+    p_sub = VectorSubvector(pressure_vector, is);
+    subvector_m = VectorSubvector(temp_mobility_z, is);
+    d_sub = VectorSubvector(temp_density, is);
+    subvector_v = VectorSubvector(zvel, is);
 
     ix = SubgridIX(subgrid) - 1;
     iy = SubgridIY(subgrid) - 1;
@@ -359,17 +357,17 @@ void          PhaseVelocityFace(
     dy = SubgridDY(subgrid);
     dz = SubgridDZ(subgrid);
 
-    nx_p = SubvectorNX(subvector_p);
-    ny_p = SubvectorNY(subvector_p);
-    nz_p = SubvectorNZ(subvector_p);
+    nx_p = SubvectorNX(p_sub);
+    ny_p = SubvectorNY(p_sub);
+    nz_p = SubvectorNZ(p_sub);
 
     nx_m = SubvectorNX(subvector_m);
     ny_m = SubvectorNY(subvector_m);
     nz_m = SubvectorNZ(subvector_m);
 
-    nx_d = SubvectorNX(subvector_d);
-    ny_d = SubvectorNY(subvector_d);
-    nz_d = SubvectorNZ(subvector_d);
+    nx_d = SubvectorNX(d_sub);
+    ny_d = SubvectorNY(d_sub);
+    nz_d = SubvectorNZ(d_sub);
 
     nx_v = SubvectorNX(subvector_v);
     ny_v = SubvectorNY(subvector_v);
@@ -377,14 +375,14 @@ void          PhaseVelocityFace(
 
     flopest = (FuncOps + 5) * nx_v * ny_v * nz_v;
 
-    pl = SubvectorElt(subvector_p, ix, iy, iz - 1);
-    pu = SubvectorElt(subvector_p, ix, iy, iz);
+    pl = SubvectorElt(p_sub, ix, iy, iz - 1);
+    pu = SubvectorElt(p_sub, ix, iy, iz);
 
     ml = SubvectorElt(subvector_m, ix, iy, iz - 1);
     mu = SubvectorElt(subvector_m, ix, iy, iz);
 
-    dl = SubvectorElt(subvector_d, ix, iy, iz - 1);
-    du = SubvectorElt(subvector_d, ix, iy, iz);
+    dl = SubvectorElt(d_sub, ix, iy, iz - 1);
+    du = SubvectorElt(d_sub, ix, iy, iz);
 
     vel = SubvectorElt(subvector_v, ix, iy, iz);
 
@@ -424,148 +422,188 @@ void          PhaseVelocityFace(
    * and two "secondary" directions.  Here "primary" essentially the
    * direction of interest or the direction which we are modifying.
    * --------------------------------------------------------------------
-   * Fixed boundary values for saturated solver - JJB 05/19
+   * Fixed boundary values for saturated solver - JJB 04/21
    * 
    *----------------------------------------------------------------------*/
 
-  vel_vec[0] = xvel;
-  vel_vec[1] = yvel;
-  vel_vec[2] = zvel;
-
-  mobility_vec[0] = temp_mobility_x;
-  mobility_vec[1] = temp_mobility_y;
-  mobility_vec[2] = temp_mobility_z;
-
-  int ival;
-  double value;
-  double      *bc_patch_values;
-
-  BCStruct    *bc_struct;
   bc_struct = PFModuleInvokeType(BCPressureInvoke, bc_pressure,
                                  (problem_data, grid, gr_domain, time));
-  ForSubgridI(sg, GridSubgrids(grid))
+  ForSubgridI(is, GridSubgrids(grid))
   {
-    subgrid = GridSubgrid(grid, sg);
+    subgrid = GridSubgrid(grid, is);
 
-    subvector_p = VectorSubvector(pressure_vector, sg);
-    subvector_d = VectorSubvector(temp_density, sg);
+    p_sub = VectorSubvector(pressure_vector, is);
+    d_sub = VectorSubvector(temp_density, is);
 
+    mx_sub = VectorSubvector(temp_mobility_x, is);
+    my_sub = VectorSubvector(temp_mobility_y, is);
+    mz_sub = VectorSubvector(temp_mobility_z, is);
 
-    /* RDF: assume resolution is the same in all 3 directions */
-    r = SubgridRX(subgrid);
+    vx_sub = VectorSubvector(xvel, is);
+    vy_sub = VectorSubvector(yvel, is);
+    vz_sub = VectorSubvector(zvel, is);
 
-    ix = SubgridIX(subgrid);
-    iy = SubgridIY(subgrid);
-    iz = SubgridIZ(subgrid);
+    dx = SubgridDX(subgrid);
+    dy = SubgridDY(subgrid);
+    dz = SubgridDZ(subgrid);
 
     nx = SubgridNX(subgrid);
     ny = SubgridNY(subgrid);
-    nz = SubgridNZ(subgrid);
 
-    ds[0] = SubgridDX(subgrid);
-    ds[1] = SubgridDY(subgrid);
-    ds[2] = SubgridDZ(subgrid);
+    nx_p = SubvectorNX(p_sub);
+    ny_p = SubvectorNY(p_sub);
 
-    for (ipatch = 0; ipatch < BCStructNumPatches(bc_struct); ipatch++)
+    nx_vy = SubvectorNX(vy_sub);
+    nx_vz = SubvectorNX(vz_sub);
+    ny_vz = SubvectorNY(vz_sub);
+
+    sy_v = nx_vy;
+    sz_v = ny_vz * nx_vz;
+
+    mx = SubvectorData(mx_sub);
+    my = SubvectorData(my_sub);
+    mz = SubvectorData(mz_sub);
+
+    vx = SubvectorData(vx_sub);
+    vy = SubvectorData(vy_sub);
+    vz = SubvectorData(vz_sub);
+
+    pres = SubvectorData(p_sub);
+    den = SubvectorData(d_sub);
+
+
+
+    ForBCStructNumPatches(ipatch, bc_struct)
     {
-      bc_patch_values = BCStructPatchValues(bc_struct, ipatch, sg);
+      bc_patch_values = BCStructPatchValues(bc_struct, ipatch, is);
+      ForPatchCellsPerFace(DirichletBC,
+                           BeforeAllCells(DoNothing),
+                           LoopVars(i, j, k, ival, bc_struct, ipatch, is),
+                           Locals(int ip, vx_l, vy_l, vz_l;
+                                  int alpha, vel_idx;
+                                  double pdiff, value, vel_h;),
+                           CellSetup({
 
-      switch (BCStructBCType(bc_struct, ipatch))
-      {
-        case DirichletBC:
-        {
-          BCStructPatchLoop(i, j, k, fdir, ival, bc_struct, ipatch, sg,
-          {
-            value = bc_patch_values[ival];
-            /* primary direction x */
-            if (fdir[0])
-            {
-              dir0 = 0;
-            }
-            /* primary direction y */
-            else if (fdir[1])
-            {
-              dir0 = 1;
-            }
-            /* primary direction z */
-            else if (fdir[2])
-            {
-              dir0 = 2;
-            }
-            alpha = -fdir[dir0];
+                               alpha = 0;
+                               vel_idx = 0;
 
-            subvector_v0 = VectorSubvector(vel_vec[dir0], sg);
-            subvector_mob = VectorSubvector(mobility_vec[dir0], sg);
+                               vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                               vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                               vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                               ip = SubvectorEltIndex(p_sub, i, j, k);
 
-            vel_l = SubvectorElt(subvector_v0, i, j, k);
-            vel_r = SubvectorElt(subvector_v0,
-                                  i + dir[dir0][0],
-                                  j + dir[dir0][1],
-                                  k + dir[dir0][2]);
-            
-            mob = SubvectorElt(subvector_mob, i, j, k);
-            den = SubvectorElt(subvector_d, i, j, k);
-            pres = SubvectorElt(subvector_p, i, j, k);
-            h0 = ds[dir0];
-           
-            if (fdir[dir0] == -1)
-            {
-              vel_tmp = vel_r;
-              vel_r = vel_l;
-              vel_l = vel_tmp;
-            }
+                               vel_h = 0.0e0;
+                               pdiff = 0.0e0;
+                               value = bc_patch_values[ival];
+                             }),
+                           FACE(LeftFace, {
+                               alpha = 0;
+                               mob_vec = mx;
+                               vel_vec = vx;
+                               vel_h = dx;
+                               vel_idx = vx_l;
+                               pdiff = value - pres[ip];
+                               
+                               // fdir == -1
+                               // alpha == 1
+                               // !! orig swapped vel_l into vel_r
+                               
+                               // !! grad = val - pres ( left patch press - i=0 press) -- is equivalent to alpha == 1
+                               // !! alpha == 0 for x and y dir to allow single LOC to work for x,y,z dirs
 
-            if (dir0 == 2)
-            {
-              vel_r[0] = alpha * mob[0] * ((value - pres[0]) / (0.5 * h0) - alpha * den[0] * ProblemGravity(problem));
-            }
-            else
-            {
-              vel_r[0] = alpha * mob[0] * (value - pres[0]) / (0.5 * h0);
-            }
-          });
-          break;
-        }
-        case FluxBC:
-        {
-          BCStructPatchLoop(i, j, k, fdir, ival, bc_struct, ipatch, sg,
-          {
-            value = bc_patch_values[ival];
-            /* primary direction x */
-            if (fdir[0])
-            {
-              dir0 = 0;
-            }
-            /* primary direction y */
-            else if (fdir[1])
-            {
-              dir0 = 1;
-            }
-            /* primary direction z */
-            else if (fdir[2])
-            {
-              dir0 = 2;
-            }
+                             }),
+                           FACE(RightFace, {
+                               alpha = 0;
+                               mob_vec = mx;
+                               vel_vec = vx;
+                               vel_h = dx;
+                               vel_idx = vx_l + 1;
+                               pdiff = pres[ip] - value;
 
-            subvector_v0 = VectorSubvector(vel_vec[dir0], sg);
+                               // fdir == 1
+                               // alpha == -1
+                               // !! orig didn't swap vel_l into vel_r
+                               
+                               // !! grad = pres - value (i=0 press - right patch press) -- is equivalent to alpha == -1
+                               // !! alpha == 0 for x and y dir to allow single LOC to work for x,y,z dirs
+                             }),
+                           FACE(DownFace, {
+                               alpha = 0;
+                               mob_vec = my;
+                               vel_vec = vy;
+                               vel_h = dy;
+                               vel_idx = vy_l;
+                               pdiff = value - pres[ip];
+                             }),
+                           FACE(UpFace, {
+                               alpha = 0;
+                               mob_vec = my;
+                               vel_vec = vy;
+                               vel_h = dy;
+                               vel_idx = vy_l + sy_v;
+                               pdiff = pres[ip] - value;
+                             }),
+                           FACE(BackFace, {
+                               alpha = 1;
+                               mob_vec = mz;
+                               vel_vec = vz;
+                               vel_h = dz;
+                               vel_idx = vz_l;
+                               pdiff = value - pres[ip];
+                             }),
+                           FACE(FrontFace, {
+                               alpha = -1;
+                               mob_vec = mz;
+                               vel_vec = vz;
+                               vel_h = dz;
+                               vel_idx = vz_l + sz_v;
+                               pdiff = pres[ip] - value;
+                             }),
+                           CellFinalize({
+                               vel_vec[vel_idx] = mob_vec[ip] * (pdiff / (0.5 * vel_h) - alpha * den[ip] * ProblemGravity(problem));
+                             }),
+                           AfterAllCells(DoNothing)
+        );
 
-            vel_l = SubvectorElt(subvector_v0, i, j, k);
-            vel_r = SubvectorElt(subvector_v0,
-                                  i + dir[dir0][0],
-                                  j + dir[dir0][1],
-                                  k + dir[dir0][2]);
-            if (fdir[dir0] == -1)
-            {
-              vel_tmp = vel_r;
-              vel_r = vel_l;
-              vel_l = vel_tmp;
-            }
-
-            vel_r[0] = value;
-
-          });
-        }
-      }
+      ForPatchCellsPerFace(FluxBC,
+                           BeforeAllCells(DoNothing),
+                           LoopVars(i, j, k, ival, bc_struct, ipatch, is),
+                           Locals(int vel_idx, vx_l, vy_l, vz_l;
+                                  double value;),
+                           CellSetup({
+                               vel_idx = 0;
+                               vx_l = SubvectorEltIndex(vx_sub, i, j, k);
+                               vy_l = SubvectorEltIndex(vy_sub, i, j, k);
+                               vz_l = SubvectorEltIndex(vz_sub, i, j, k);
+                               value = bc_patch_values[ival];
+                             }),
+                           FACE(LeftFace,  { 
+                               vel_vec = vx;
+                               vel_idx = vx_l;
+                             }),
+                           FACE(RightFace, { 
+                               vel_vec = vx;
+                               vel_idx = vx_l + 1;
+                             }),
+                           FACE(DownFace,  { 
+                               vel_vec = vy;
+                               vel_idx = vy_l;
+                             }),
+                           FACE(UpFace,    { 
+                               vel_vec = vy;
+                               vel_idx = vy_l + sy_v;
+                             }),
+                           FACE(BackFace,  { 
+                               vel_vec = vz;
+                               vel_idx = vz_l;
+                             }),
+                           FACE(FrontFace, { 
+                               vel_vec = vz;
+                               vel_idx = vz_l + sz_v;
+                             }),
+                           CellFinalize({ vel_vec[vel_idx] = value; }),
+                           AfterAllCells(DoNothing)
+        );
     }
   }
 
