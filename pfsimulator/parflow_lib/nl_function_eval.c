@@ -767,8 +767,8 @@ void NlFunctionEval(Vector *     pressure, /* Current pressure values */
       u_upper = u_upper * FBz_dat[ip];
 
       /* velocity data jjb */
-      vx[vxi] = u_right / ffx;
-      vy[vyi] = u_front / ffy;
+      vx[vxi] = u_right / (ffx * z_mult_dat[ip]);
+      vy[vyi] = u_front / (ffy * z_mult_dat[ip]);
       vz[vzi] = u_upper / ffz;
 
       PlusEquals(fp[ip], dt * (u_right + u_front + u_upper));

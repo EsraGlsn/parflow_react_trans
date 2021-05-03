@@ -21,7 +21,8 @@ cmake .. \
   -DCMAKE_BUILD_TYPE=DEBUG \
   -DCMAKE_C_FLAGS="-W -Wall -Wextra" \
   -DCMAKE_CXX_FLAGS="-W -Wall -Wextra" \
-  -DCMAKE_Fortran_FLAGS="-W -Wall -Wextra"
+  -DCMAKE_Fortran_FLAGS="-W -Wall -Wextra" \
+  -DMPIEXEC_POSTFLAGS='--oversubscribe'
 make -j 6 VERBOSE=1
 make install
 cd $ORIGIN_DIR
