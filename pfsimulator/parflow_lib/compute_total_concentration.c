@@ -45,15 +45,14 @@ double       ComputeTotalConcen(
                                 Vector *     substance,
                                 Vector *     porsat_inv)
 {
-  Subgrid        *subgrid;
+  Subgrid *subgrid;
   double cell_volume, field_sum;
   double dx, dy, dz;
 
-  Subvector      *s_sub, *ps_sub;
+  Subvector *s_sub, *ps_sub;
 
   int i, j, k, r, ix, iy, iz, nx, ny, nz, is, i_sub, i_ps;
-  int            *fdir;
-  double         *data, *porsat_data;
+  double *data, *porsat_data;
   amps_Invoice result_invoice;
 
   field_sum = 0.0;

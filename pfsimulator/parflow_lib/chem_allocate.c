@@ -159,7 +159,6 @@ void AllocatePFChemData(AlquimiaDataPF *alquimia_data, Grid *grid)
 void AllocateChemCells(AlquimiaDataPF *alquimia_data, Grid *grid, ProblemData *problem_data)
 {
   SubgridArray  *subgrids = GridSubgrids(grid);
-  GrGeomSolid   *gr_domain;
   Subgrid       *subgrid;
   int is;
   int i, j, k;
@@ -167,8 +166,6 @@ void AllocateChemCells(AlquimiaDataPF *alquimia_data, Grid *grid, ProblemData *p
   int nx, ny, nz;
   int chem_index;
   int ai = 0;
-
-  gr_domain = ProblemDataGrDomain(problem_data);
 
   ForSubgridI(is, subgrids)
   {

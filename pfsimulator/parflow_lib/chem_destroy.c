@@ -43,14 +43,12 @@
 void FreeAlquimiaDataPF(AlquimiaDataPF *alquimia_data, Grid *grid, ProblemData *problem_data)
 {
   SubgridArray  *subgrids = GridSubgrids(grid);
-  GrGeomSolid   *gr_domain;
   Subgrid       *subgrid;
   int is;
   int i, j, k;
   int ix, iy, iz;
   int nx, ny, nz;
   int chem_index;
-  gr_domain = ProblemDataGrDomain(problem_data);
   int ai = 0;
 
   int num_primary = alquimia_data->chem_sizes.num_primary;

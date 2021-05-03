@@ -115,7 +115,6 @@ void InitializeChemistry(ProblemData *problem_data, AlquimiaDataPF *alquimia_dat
   PFModule      *set_chem_data = (instance_xtra->set_chem_data);
   PFModule      *bc_concentration = (instance_xtra -> bc_concentration);
 
-  GrGeomSolid   *gr_domain;
   VectorUpdateCommHandle *handle;
 
   int num_cells;
@@ -123,8 +122,6 @@ void InitializeChemistry(ProblemData *problem_data, AlquimiaDataPF *alquimia_dat
   double field_sum;
 
   BeginTiming(public_xtra->time_index);
-
-  gr_domain = ProblemDataGrDomain(problem_data);
 
   alquimia_data->print_flags = ctalloc(ChemPrintFlags, 1);
 

@@ -55,7 +55,6 @@ Problem   *NewProblem(
   int num_contaminants;
 
 #ifdef HAVE_ALQUIMIA
-  int  num_geochem_conds;
   char *geochem_conds;
 #endif
   
@@ -273,11 +272,7 @@ Problem   *NewProblem(
 #ifdef HAVE_ALQUIMIA
       geochem_conds = GetStringDefault("GeochemCondition.Names","");
       GlobalsGeochemCondNames = NA_NewNameArray(geochem_conds);
-      num_geochem_conds = ProblemNumGeochemConds(problem) = 
-      NA_Sizeof(GlobalsGeochemCondNames);
-
-      ProblemGeochemCond(problem) =                
-      PFModuleNewModule(GeochemCond, ());
+      ProblemGeochemCond(problem) = PFModuleNewModule(GeochemCond, ());
 #endif
 
   /*-----------------------------------------------------------------------
