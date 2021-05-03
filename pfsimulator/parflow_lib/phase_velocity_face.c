@@ -471,8 +471,6 @@ void          PhaseVelocityFace(
     pres = SubvectorData(p_sub);
     den = SubvectorData(d_sub);
 
-
-
     ForBCStructNumPatches(ipatch, bc_struct)
     {
       bc_patch_values = BCStructPatchValues(bc_struct, ipatch, is);
@@ -483,7 +481,6 @@ void          PhaseVelocityFace(
                                   int alpha, vel_idx;
                                   double pdiff, value, vel_h;),
                            CellSetup({
-
                                alpha = 0;
                                vel_idx = 0;
 
@@ -503,14 +500,6 @@ void          PhaseVelocityFace(
                                vel_h = dx;
                                vel_idx = vx_l;
                                pdiff = value - pres[ip];
-                               
-                               // fdir == -1
-                               // alpha == 1
-                               // !! orig swapped vel_l into vel_r
-                               
-                               // !! grad = val - pres ( left patch press - i=0 press) -- is equivalent to alpha == 1
-                               // !! alpha == 0 for x and y dir to allow single LOC to work for x,y,z dirs
-
                              }),
                            FACE(RightFace, {
                                alpha = 0;
@@ -519,13 +508,6 @@ void          PhaseVelocityFace(
                                vel_h = dx;
                                vel_idx = vx_l + 1;
                                pdiff = pres[ip] - value;
-
-                               // fdir == 1
-                               // alpha == -1
-                               // !! orig didn't swap vel_l into vel_r
-                               
-                               // !! grad = pres - value (i=0 press - right patch press) -- is equivalent to alpha == -1
-                               // !! alpha == 0 for x and y dir to allow single LOC to work for x,y,z dirs
                              }),
                            FACE(DownFace, {
                                alpha = 0;
