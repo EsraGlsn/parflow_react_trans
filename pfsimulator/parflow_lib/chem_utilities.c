@@ -172,34 +172,6 @@ void SelectReactTransTimeStep(double max_velocity, double CFL,
 
 }
 
-void GetBoundaryVelocities (Vector **vel_vec, double *vel_h, double u_new, 
-  int *vel_dir, int is, int i, int j, int k)
-{
-  Subvector *vtemp_sub;
-  double *vel;
-  int vel_idx_offset[3][3] = {{1,0,0},{0,1,0},{0,0,1}};
-
-  vtemp_sub = VectorSubvector(vel_vec[vel_dir[0]], is);
-
-  if (vel_dir[1] == -1)
-  {
-    vel = SubvectorElt(vtemp_sub, i, j, k);
-  }
-  else if (vel_dir[1] == 1)
-  {
-    vel = SubvectorElt(vtemp_sub,
-                      i + vel_idx_offset[vel_dir[0]][0],
-                      j + vel_idx_offset[vel_dir[0]][1],
-                      k + vel_idx_offset[vel_dir[0]][2]);
-  }
-  else
-  {
-    //error/unititialized
-  }
-  vel[0] = u_new / vel_h[vel_dir[0]];
-}
-
-
 
 #ifdef HAVE_ALQUIMIA
 void CutTimeStepandSolveSingleCell(AlquimiaInterface chem, AlquimiaState *chem_state, AlquimiaProperties *chem_properties, void *chem_engine, AlquimiaAuxiliaryData *chem_aux_data, AlquimiaEngineStatus *chem_status, double original_dt)
@@ -209,7 +181,7 @@ void CutTimeStepandSolveSingleCell(AlquimiaInterface chem, AlquimiaState *chem_s
 
   for (int i = 0; i < 10; i++)
   {
-      // reduce dt by factor of 10, subcycle geochem solve 10 timesu
+      // reduce dt by factor of 10, subcycle geochem solve 10 times
       chem.ReactionStepOperatorSplit(&chem_engine,
                                     tenth_dt, chem_properties,
                                     chem_state,
